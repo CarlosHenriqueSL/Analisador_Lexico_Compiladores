@@ -1,0 +1,33 @@
+<program, Palavra reservada>
+<literais, Identificador>
+<;, Símbolo especial>
+<var, Palavra reservada>
+<nota, Identificador>
+<:, Símbolo especial>
+<real, Palavra reservada>
+<;, Símbolo especial>
+<var, Palavra reservada>
+<letra, Identificador>
+<:, Símbolo especial>
+<char, Palavra reservada>
+<;, Símbolo especial>
+<var, Palavra reservada>
+<mensagem, Identificador>
+<:, Símbolo especial>
+<string, Palavra reservada>
+<;, Símbolo especial>
+<begin, Palavra reservada>
+<nota, Identificador>
+<:=, Atribuição>
+<24.40e-04, Número real>
+<;, Símbolo especial>
+<letra, Identificador>
+<:=, Atribuição>
+<'A', Constante char>
+<;, Símbolo especial>
+<mensagem, Identificador>
+<:=, Atribuição>
+<"resultado valido", Constante string>
+<;, Símbolo especial>
+<end, Palavra reservada>
+<., Fim>

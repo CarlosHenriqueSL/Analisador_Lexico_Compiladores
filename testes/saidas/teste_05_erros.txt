@@ -1,0 +1,17 @@
+<program, Palavra reservada>
+<erros, Identificador>
+<;, Símbolo especial>
+<begin, Palavra reservada>
+<x, Identificador>
+<:=, Atribuição>
+<1e+, Desconhecido>
+<;, Símbolo especial>
+<y, Identificador>
+<:=, Atribuição>
+<@, Desconhecido>
+<;, Símbolo especial>
+<z, Identificador>
+<:=, Atribuição>
+<"string sem fechamento;, Desconhecido>
+<end, Palavra reservada>
+<., Fim>

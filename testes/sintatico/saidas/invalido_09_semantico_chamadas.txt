@@ -1,0 +1,5 @@
+Linha 4, coluna 5: [Erro semântico - Declaração duplicada] identificador 'x' já declarado neste escopo
+Linha 10, coluna 3: [Erro semântico - Chamada de procedimento inválida] número incorreto de argumentos para 'soma': esperado 3, fornecido 2
+Linha 11, coluna 3: [Erro semântico - Chamada de procedimento inválida] argumento 3 de 'soma' é passado por referência ('var') e exige uma variável
+Linha 12, coluna 3: [Erro semântico - Incompatibilidade de tipos] tipo incompatível no argumento 1 de 'soma': esperado 'integer', fornecido 'real'
+Linha 13, coluna 3: [Erro semântico - Identificador não declarado] procedimento 'foo' não declarado

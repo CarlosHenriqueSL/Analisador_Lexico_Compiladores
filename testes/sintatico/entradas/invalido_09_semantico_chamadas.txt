@@ -1,0 +1,14 @@
+program chamadas;
+var a, b: integer;
+var x: integer;
+var x: real;
+procedure soma(x, y: integer; var r: integer);
+begin
+  r := x + y;
+end;
+begin
+  soma(a, 2);
+  soma(a, 2, 3);
+  soma(1.5, 2, b);
+  foo(a);
+end.

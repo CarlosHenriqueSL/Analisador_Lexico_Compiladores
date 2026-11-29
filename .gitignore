@@ -1,25 +1,44 @@
-# Compilação Java
-*.class
 out/
 build/
-target/
 bin/
+*.class
+dependency-reduced-pom.xml
 
-# Saídas geradas pelos testes
-/testes/saidas/*
-!/testes/saidas/.gitkeep
+*.jar
+*.zip
+*.7z
+*.rar
+!executavel/CompiladorMiniPascal.jar
+!.mvn/wrapper/maven-wrapper.jar
 
-# IntelliJ IDEA
 .idea/
 *.iml
-
-# VS Code
+*.ipr
+*.iws
 .vscode/
+.fleet/
+.classpath
+.project
+.settings/
+.factorypath
+nbproject/
 
-# Sistema operacional
 .DS_Store
 Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
 
-# Arquivos temporários
 *.log
 *.tmp
+*.bak
+*.swp
+*~
+~$*
+hs_err_pid*
+replay_pid*
+
+/tokens.txt
+/saida_compilador.txt
+/saida_sintatico.txt
+/programa_minipascal.txt

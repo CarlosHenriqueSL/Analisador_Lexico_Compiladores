@@ -1,0 +1,22 @@
+program params;
+var a, b: integer;
+procedure soma(x, y: integer; var r: integer);
+begin
+  r := x + y;
+end;
+procedure conta(k: integer);
+var t: integer;
+procedure interno;
+begin
+  t := k + 1;
+end;
+begin
+  interno;
+  if k > 0 then conta(k - 1);
+end;
+begin
+  a := 1;
+  soma(a, 2, b);
+  conta(3);
+  writeln("b = ", b);
+end.

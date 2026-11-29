@@ -1,0 +1,6 @@
+Linha 4, coluna 3: [Erro semântico - Incompatibilidade de tipos] incompatibilidade de tipos na atribuição a 'a': esperado 'integer', encontrado 'real'
+Linha 5, coluna 3: [Erro semântico - Incompatibilidade de tipos] incompatibilidade de tipos na atribuição a 's': esperado 'string', encontrado 'char'
+Linha 6, coluna 3: [Erro semântico - Incompatibilidade de tipos] incompatibilidade de tipos na atribuição a 'c': esperado 'char', encontrado 'string'
+Linha 8, coluna 10: [Erro semântico - Operador inválido para o tipo] operador '+' exige operandos numéricos (encontrado: 'integer' e 'string')
+Linha 9, coluna 3: [Erro semântico - Condição não relacional] condição do 'if' deve ser uma expressão relacional (encontrado: integer)
+Linha 10, coluna 3: [Erro semântico - Identificador não declarado] variável 'b' não declarada

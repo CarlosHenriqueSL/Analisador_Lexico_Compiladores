@@ -1,0 +1,11 @@
+program tipos;
+var a: integer; s: string; c: char; r: real;
+begin
+  a := 2.5;
+  s := 'x';
+  c := "y";
+  r := 3;
+  a := a + s;
+  if a then a := 1;
+  b := 2;
+end.

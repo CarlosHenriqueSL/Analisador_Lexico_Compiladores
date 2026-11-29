@@ -1,0 +1,43 @@
+<program, Palavra reservada>
+<operadores, Identificador>
+<;, Símbolo especial>
+<var, Palavra reservada>
+<a, Identificador>
+<,, Símbolo especial>
+<b, Identificador>
+<:, Símbolo especial>
+<integer, Palavra reservada>
+<;, Símbolo especial>
+<begin, Palavra reservada>
+<a, Identificador>
+<:=, Atribuição>
+<b, Identificador>
+<+, Operador aritmético>
+<2, Número inteiro>
+<*, Operador aritmético>
+<3, Número inteiro>
+<div, Palavra reservada>
+<4, Número inteiro>
+<mod, Operador aritmético>
+<2, Número inteiro>
+<;, Símbolo especial>
+<if, Palavra reservada>
+<a, Identificador>
+<>=, Operador relacional>
+<b, Identificador>
+<and, Operador lógico>
+<not, Operador lógico>
+<(, Símbolo especial>
+<a, Identificador>
+<<>, Operador relacional>
+<b, Identificador>
+<), Símbolo especial>
+<then, Palavra reservada>
+<a, Identificador>
+<:=, Atribuição>
+<a, Identificador>
+<-, Operador aritmético>
+<1, Número inteiro>
+<;, Símbolo especial>
+<end, Palavra reservada>
+<., Fim>

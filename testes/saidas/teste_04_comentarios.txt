@@ -1,0 +1,15 @@
+<program, Palavra reservada>
+<comentarios, Identificador>
+<;, Símbolo especial>
+<var, Palavra reservada>
+<x, Identificador>
+<:, Símbolo especial>
+<integer, Palavra reservada>
+<;, Símbolo especial>
+<begin, Palavra reservada>
+<x, Identificador>
+<:=, Atribuição>
+<1, Número inteiro>
+<;, Símbolo especial>
+<end, Palavra reservada>
+<., Fim>
