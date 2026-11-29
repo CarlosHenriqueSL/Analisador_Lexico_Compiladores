@@ -24,6 +24,6 @@ public class Main {
             Compilador.main(args);
             return;
         }
-        AnalisadorLexicoApp.launch(AnalisadorLexicoApp.class, args);
+        CompiladorApp.iniciar(args);
     }
 }

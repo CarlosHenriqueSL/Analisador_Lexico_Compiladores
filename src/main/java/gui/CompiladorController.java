@@ -19,9 +19,12 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -29,8 +32,11 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.scene.layout.VBox;
@@ -46,6 +52,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Function;
 
 /**
  * Controlador FXML da interface principal do Compilador Mini_Pascal.
@@ -59,7 +66,9 @@ public class CompiladorController implements Initializable {
     @FXML private EditorCodigoComLinhas editorCodigo;
     @FXML private TabPane abasResultados;
     @FXML private Tab abaSintatico;
+    @FXML private Tab abaSemantico;
     @FXML private Tab abaLexico;
+    @FXML private SplitPane splitPainelPrincipal;
     @FXML private Label lblStatusRodape;
 
     // Aba 1: Análise Sintática SLR(1)
@@ -72,6 +81,16 @@ public class CompiladorController implements Initializable {
     @FXML private TableColumn<ItemErroDTO, String> colErroToken;
     @FXML private TableColumn<ItemErroDTO, String> colErroDescricao;
     @FXML private TextArea areaSaidaOficialSintatica;
+
+    // Análise semântica complementar
+    @FXML private VBox cardBannerSemantico;
+    @FXML private Label lblVereditoSemantico;
+    @FXML private Label lblDetalhesSemantico;
+    @FXML private TableView<ItemErroDTO> tabelaErrosSemanticos;
+    @FXML private TableColumn<ItemErroDTO, Number> colSemanticoLinha;
+    @FXML private TableColumn<ItemErroDTO, String> colSemanticoTipo;
+    @FXML private TableColumn<ItemErroDTO, String> colSemanticoToken;
+    @FXML private TableColumn<ItemErroDTO, String> colSemanticoDescricao;
 
     // Aba 2: Análise Léxica
     @FXML private Label lblResumoLexico;
@@ -112,6 +131,7 @@ public class CompiladorController implements Initializable {
     // Estado e serviços
     private final Compilador compilador = new Compilador();
     private final ObservableList<ItemErroDTO> dadosErros = FXCollections.observableArrayList();
+    private final ObservableList<ItemErroDTO> dadosErrosSemanticos = FXCollections.observableArrayList();
     private final ObservableList<ItemTokenDTO> dadosTokens = FXCollections.observableArrayList();
     private final ObservableList<ItemSimboloDTO> dadosSimbolos = FXCollections.observableArrayList();
     private FilteredList<ItemSimboloDTO> dadosSimbolosFiltrados;
@@ -124,10 +144,19 @@ public class CompiladorController implements Initializable {
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         configurarTabelaErros();
+        configurarTabelaErrosSemanticos();
         configurarTabelaTokens();
         configurarTabelaSimbolos();
         carregarDadosInspecaoSLR();
         carregarExemplosNoCombo();
+        editorCodigo.textoProperty().addListener((obs, anterior, novo) -> invalidarResultados());
+        editorCodigo.sceneProperty().addListener((obs, anterior, cena) -> {
+            if (cena != null) {
+                cena.widthProperty().addListener((larguraObs, antiga, nova) ->
+                        atualizarOrientacaoResponsiva(nova.doubleValue()));
+                atualizarOrientacaoResponsiva(cena.getWidth());
+            }
+        });
     }
 
     // =========================================================================
@@ -135,24 +164,20 @@ public class CompiladorController implements Initializable {
     // =========================================================================
 
     private void configurarTabelaErros() {
+        tabelaErros.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tabelaErros.setFixedCellSize(-1);
         colErroLinha.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().linha()));
         colErroTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().tipoErro()));
         colErroToken.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().tokenEncontrado()));
         colErroDescricao.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().descricao()));
 
-        colErroTipo.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                getStyleClass().removeAll("erro-lexico", "erro-sintatico");
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(item);
-                    getStyleClass().add(item.toLowerCase().contains("léxico") ? "erro-lexico" : "erro-sintatico");
-                }
-            }
+        configurarColunaComQuebra(colErroTipo, null, item -> {
+            if (item.toLowerCase().contains("léxico")) return "erro-lexico";
+            if (item.toLowerCase().contains("semântico")) return "erro-semantico";
+            return "erro-sintatico";
         });
+        configurarColunaComQuebra(colErroToken, "col-mono", item -> null);
+        configurarColunaComQuebra(colErroDescricao, null, item -> null);
 
         tabelaErros.setItems(dadosErros);
         tabelaErros.setRowFactory(tv -> {
@@ -168,15 +193,46 @@ public class CompiladorController implements Initializable {
         });
     }
 
+    private void configurarTabelaErrosSemanticos() {
+        tabelaErrosSemanticos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tabelaErrosSemanticos.setFixedCellSize(-1);
+        colSemanticoLinha.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().linha()));
+        colSemanticoTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().tipoErro()));
+        colSemanticoToken.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().tokenEncontrado()));
+        colSemanticoDescricao.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().descricao()));
+        configurarColunaComQuebra(colSemanticoTipo, null, item -> "erro-semantico");
+        configurarColunaComQuebra(colSemanticoToken, "col-mono", item -> null);
+        configurarColunaComQuebra(colSemanticoDescricao, null, item -> null);
+        tabelaErrosSemanticos.setItems(dadosErrosSemanticos);
+        tabelaErrosSemanticos.setRowFactory(tv -> {
+            TableRow<ItemErroDTO> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    int linha = row.getItem().linha();
+                    editorCodigo.irParaLinha(linha);
+                    lblStatusRodape.setText("Editor posicionado na linha " + linha + ".");
+                }
+            });
+            return row;
+        });
+    }
+
     private void configurarTabelaTokens() {
+        tabelaTokens.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tabelaTokens.setFixedCellSize(-1);
         colTokenLinha.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().linha()));
         colTokenLexema.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().lexema()));
         colTokenTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().token()));
         colTokenPar.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().formatarPar()));
+        configurarColunaComQuebra(colTokenLexema, "col-mono-bold", item -> null);
+        configurarColunaComQuebra(colTokenTipo, null, item -> null);
+        configurarColunaComQuebra(colTokenPar, "col-mono", item -> null);
         tabelaTokens.setItems(dadosTokens);
     }
 
     private void configurarTabelaSimbolos() {
+        tabelaSimbolos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tabelaSimbolos.setFixedCellSize(-1);
         colSimboloIdx.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().indice()));
         colSimboloLexema.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().lexema()));
         colSimboloCategoria.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().categoria()));
@@ -185,6 +241,10 @@ public class CompiladorController implements Initializable {
             int linha = c.getValue().linhaDeclaracao();
             return new SimpleStringProperty(linha == 0 ? "Pré-carregada" : "Linha " + linha);
         });
+        configurarColunaComQuebra(colSimboloLexema, "col-mono-bold", item -> null);
+        configurarColunaComQuebra(colSimboloCategoria, null, item -> null);
+        configurarColunaComQuebra(colSimboloToken, null, item -> null);
+        configurarColunaComQuebra(colSimboloLinha, null, item -> null);
 
         dadosSimbolosFiltrados = new FilteredList<>(dadosSimbolos, s -> true);
         tabelaSimbolos.setItems(dadosSimbolosFiltrados);
@@ -222,17 +282,75 @@ public class CompiladorController implements Initializable {
         colProdEsq.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().ladoEsquerdo()));
         colProdDir.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().ladoDireito()));
         tblProducoes.setItems(FXCollections.observableArrayList(dados.producoes()));
+        tblProducoes.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tblProducoes.setFixedCellSize(-1);
+        configurarColunaComQuebra(colProdEsq, null, item -> null);
+        configurarColunaComQuebra(colProdDir, "col-mono", item -> null);
 
         colFfNt.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().naoTerminal()));
         colFfFirst.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().first()));
         colFfFollow.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().follow()));
         tblFirstFollow.setItems(FXCollections.observableArrayList(dados.conjuntosFirstFollow()));
+        tblFirstFollow.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tblFirstFollow.setFixedCellSize(-1);
+        configurarColunaComQuebra(colFfNt, null, item -> null);
+        configurarColunaComQuebra(colFfFirst, "col-mono", item -> null);
+        configurarColunaComQuebra(colFfFollow, "col-mono", item -> null);
 
         colSlrEstado.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().estado()));
         colSlrTabela.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().tipoTabela()));
         colSlrSimbolo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().simbolo()));
         colSlrAcao.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().acao()));
         tblSlr.setItems(FXCollections.observableArrayList(dados.linhasTabelaSLR()));
+        tblSlr.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        tblSlr.setFixedCellSize(-1);
+        configurarColunaComQuebra(colSlrTabela, null, item -> null);
+        configurarColunaComQuebra(colSlrSimbolo, "col-mono", item -> null);
+        configurarColunaComQuebra(colSlrAcao, "col-mono-bold", item -> null);
+    }
+
+    private <S> void configurarColunaComQuebra(
+            TableColumn<S, String> coluna,
+            String classeTexto,
+            Function<String, String> classeDinamica) {
+        coluna.setCellFactory(col -> new TableCell<>() {
+            private final Label texto = new Label();
+            private final Tooltip dica = new Tooltip();
+
+            {
+                texto.setWrapText(true);
+                texto.setMinWidth(0);
+                texto.setMaxWidth(Double.MAX_VALUE);
+                texto.setMinHeight(Region.USE_PREF_SIZE);
+                texto.prefWidthProperty().bind(widthProperty().subtract(16));
+                texto.getStyleClass().add("wrap-text-label");
+                if (classeTexto != null) {
+                    texto.getStyleClass().add(classeTexto);
+                }
+                setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+                setAlignment(Pos.CENTER_LEFT);
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().removeAll("erro-lexico", "erro-sintatico", "erro-semantico");
+                if (empty || item == null) {
+                    setGraphic(null);
+                    setTooltip(null);
+                    return;
+                }
+
+                texto.setText(item);
+                dica.setText(item);
+                setTooltip(dica);
+                String classe = classeDinamica.apply(item);
+                if (classe != null) {
+                    getStyleClass().add(classe);
+                }
+                setGraphic(texto);
+            }
+        });
     }
 
     private void carregarExemplosNoCombo() {
@@ -300,7 +418,8 @@ public class CompiladorController implements Initializable {
 
     @FXML
     private void acaoAbrirArquivo() {
-        FileChooser seletor = criarSeletorArquivoTxt("Abrir Código-Fonte Mini_Pascal (.txt)");
+        FileChooser seletor = criarSeletorArquivo(
+                "Abrir Código-Fonte Mini_Pascal", "*.txt", "*.pas", "*.p");
         File arquivo = seletor.showOpenDialog(obterJanela());
         if (arquivo == null) {
             return;
@@ -318,7 +437,7 @@ public class CompiladorController implements Initializable {
 
     @FXML
     private void acaoSalvarCodigo() {
-        FileChooser seletor = criarSeletorArquivoTxt("Salvar Código-Fonte Mini_Pascal (.txt)");
+        FileChooser seletor = criarSeletorArquivo("Salvar Código-Fonte Mini_Pascal (.txt)", "*.txt");
         seletor.setInitialFileName(arquivoAtual != null ? arquivoAtual.getName() : "programa_minipascal.txt");
         File arquivo = seletor.showSaveDialog(obterJanela());
         if (arquivo == null) {
@@ -364,13 +483,17 @@ public class CompiladorController implements Initializable {
     @FXML
     private void acaoExecutarCompilacaoCompleta() {
         try {
-            this.ultimoResultadoCompilacao = compilador.compilar(editorCodigo.getTexto());
+            this.ultimoResultadoCompilacao = compilador.compilarParaInterface(editorCodigo.getTexto());
             this.ultimoResultadoLexico = this.ultimoResultadoCompilacao.resultadoLexico();
 
             atualizarAbaLexicaESimbolos(this.ultimoResultadoLexico);
             atualizarAbaSintatica(
                     this.ultimoResultadoCompilacao.resultadoSintatico(),
                     this.ultimoResultadoLexico.tokens().size()
+            );
+            atualizarAbaSemantica(
+                    this.ultimoResultadoCompilacao.errosSemanticos(),
+                    this.ultimoResultadoCompilacao.resultadoSintatico().valido()
             );
             abasResultados.getSelectionModel().select(abaSintatico);
         } catch (Exception ex) {
@@ -384,7 +507,7 @@ public class CompiladorController implements Initializable {
             exibirAlertaErro("Exportação Sintática", "Execute a Análise Sintática SLR(1) antes de exportar.");
             return;
         }
-        FileChooser seletor = criarSeletorArquivoTxt("Exportar Resultado da Análise Sintática (.txt)");
+        FileChooser seletor = criarSeletorArquivo("Exportar Resultado da Análise Sintática (.txt)", "*.txt");
         seletor.setInitialFileName("saida_sintatico.txt");
         File destino = seletor.showSaveDialog(obterJanela());
         if (destino == null) {
@@ -404,7 +527,7 @@ public class CompiladorController implements Initializable {
             exibirAlertaErro("Exportação Léxica", "Execute a Análise Léxica antes de exportar os tokens.");
             return;
         }
-        FileChooser seletor = criarSeletorArquivoTxt("Exportar Listagem de Tokens <lexema, token> (.txt)");
+        FileChooser seletor = criarSeletorArquivo("Exportar Listagem de Tokens <lexema, token> (.txt)", "*.txt");
         seletor.setInitialFileName("saida_lexico.txt");
         File destino = seletor.showSaveDialog(obterJanela());
         if (destino == null) {
@@ -426,6 +549,7 @@ public class CompiladorController implements Initializable {
 
         editorCodigo.setTexto("");
         dadosErros.clear();
+        dadosErrosSemanticos.clear();
         dadosTokens.clear();
         dadosSimbolos.clear();
         areaSaidaOficialSintatica.clear();
@@ -436,8 +560,46 @@ public class CompiladorController implements Initializable {
         }
         lblVereditoSintatico.setText("AGUARDANDO ANÁLISE");
         lblDetalhesSintatico.setText("Editor e resultados limpos. Insira um código Mini_Pascal para compilar.");
+        cardBannerSemantico.getStyleClass().removeAll("status-ok", "status-erro");
+        if (!cardBannerSemantico.getStyleClass().contains("status-neutro")) {
+            cardBannerSemantico.getStyleClass().add("status-neutro");
+        }
+        lblVereditoSemantico.setText("AGUARDANDO ANÁLISE");
+        lblDetalhesSemantico.setText("A análise semântica complementar será executada após uma análise sintática válida.");
         lblArquivoAtivo.setText("Nenhum arquivo selecionado (buffer em memória)");
         lblStatusRodape.setText("Workspace limpo.");
+    }
+
+    private void invalidarResultados() {
+        if (ultimoResultadoCompilacao == null && ultimoResultadoLexico == null) {
+            return;
+        }
+
+        ultimoResultadoCompilacao = null;
+        ultimoResultadoLexico = null;
+        dadosErros.clear();
+        dadosErrosSemanticos.clear();
+        dadosTokens.clear();
+        dadosSimbolos.clear();
+        areaSaidaOficialSintatica.clear();
+        lblResumoLexico.setText(
+                "Listagem de pares <lexema, token> reconhecidos (espaços e comentários /* ... */ desconsiderados).");
+
+        cardBannerSintatico.getStyleClass().removeAll("status-ok", "status-erro");
+        if (!cardBannerSintatico.getStyleClass().contains("status-neutro")) {
+            cardBannerSintatico.getStyleClass().add("status-neutro");
+        }
+        lblVereditoSintatico.setText("RESULTADOS DESATUALIZADOS");
+        lblDetalhesSintatico.setText("O código foi alterado. Execute uma nova análise para atualizar os resultados.");
+
+        cardBannerSemantico.getStyleClass().removeAll("status-ok", "status-erro");
+        if (!cardBannerSemantico.getStyleClass().contains("status-neutro")) {
+            cardBannerSemantico.getStyleClass().add("status-neutro");
+        }
+        lblVereditoSemantico.setText("AGUARDANDO ANÁLISE");
+        lblDetalhesSemantico.setText(
+                "A análise semântica complementar será executada após uma análise sintática válida.");
+        lblStatusRodape.setText("Código alterado; execute novamente a análise.");
     }
 
     // =========================================================================
@@ -468,6 +630,42 @@ public class CompiladorController implements Initializable {
         }
     }
 
+    private void atualizarAbaSemantica(List<ItemErroDTO> erros, boolean sintaxeValida) {
+        dadosErrosSemanticos.setAll(erros);
+        cardBannerSemantico.getStyleClass().removeAll("status-neutro", "status-ok", "status-erro");
+
+        if (!sintaxeValida) {
+            cardBannerSemantico.getStyleClass().add("status-neutro");
+            lblVereditoSemantico.setText("ANÁLISE NÃO EXECUTADA");
+            lblDetalhesSemantico.setText(
+                    "Corrija primeiro os erros léxicos e sintáticos. A saída oficial da análise SLR(1) permanece na aba Sintática.");
+            return;
+        }
+
+        if (erros.isEmpty()) {
+            cardBannerSemantico.getStyleClass().add("status-ok");
+            lblVereditoSemantico.setText("SEM ERROS SEMÂNTICOS");
+            lblDetalhesSemantico.setText(
+                    "Nenhuma inconsistência semântica foi encontrada. A saída oficial da análise SLR(1) permanece \"OK\".");
+            lblStatusRodape.setText("Análises léxica, sintática e semântica concluídas sem erros.");
+        } else {
+            cardBannerSemantico.getStyleClass().add("status-erro");
+            lblVereditoSemantico.setText("ERROS SEMÂNTICOS (" + erros.size() + ")");
+            lblDetalhesSemantico.setText(
+                    "A estrutura sintática é válida, mas foram encontradas inconsistências semânticas. A saída oficial SLR(1) continua \"OK\".");
+            lblStatusRodape.setText(
+                    "Análise SLR(1): OK — " + erros.size() + " erro(s) semântico(s) complementar(es).");
+        }
+    }
+
+    private void atualizarOrientacaoResponsiva(double largura) {
+        Orientation orientacao = largura < 1080 ? Orientation.VERTICAL : Orientation.HORIZONTAL;
+        if (splitPainelPrincipal.getOrientation() != orientacao) {
+            splitPainelPrincipal.setOrientation(orientacao);
+            splitPainelPrincipal.setDividerPositions(orientacao == Orientation.VERTICAL ? 0.48 : 0.42);
+        }
+    }
+
     private void atualizarAbaLexicaESimbolos(ResultadoLexico lexico) {
         dadosTokens.setAll(lexico.tokens());
         dadosSimbolos.setAll(lexico.tabelaSimbolos());
@@ -477,10 +675,13 @@ public class CompiladorController implements Initializable {
         ));
     }
 
-    private FileChooser criarSeletorArquivoTxt(String titulo) {
+    private FileChooser criarSeletorArquivo(String titulo, String... extensoes) {
         FileChooser seletor = new FileChooser();
         seletor.setTitle(titulo);
-        seletor.getExtensionFilters().add(new FileChooser.ExtensionFilter("Arquivos Texto (*.txt)", "*.txt"));
+        String descricao = extensoes.length > 1
+                ? "Código Mini_Pascal (*.txt, *.pas, *.p)"
+                : "Arquivos Texto (*.txt)";
+        seletor.getExtensionFilters().add(new FileChooser.ExtensionFilter(descricao, extensoes));
 
         if (arquivoAtual != null && arquivoAtual.getParentFile() != null && arquivoAtual.getParentFile().exists()) {
             seletor.setInitialDirectory(arquivoAtual.getParentFile());

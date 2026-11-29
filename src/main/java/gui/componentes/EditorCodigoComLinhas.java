@@ -4,6 +4,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
+import javafx.beans.property.StringProperty;
 
 import java.io.IOException;
 
@@ -89,6 +90,10 @@ public class EditorCodigoComLinhas extends HBox {
 
     public String getTexto() {
         return areaCodigo.getText();
+    }
+
+    public StringProperty textoProperty() {
+        return areaCodigo.textProperty();
     }
 
     public void setTexto(String texto) {

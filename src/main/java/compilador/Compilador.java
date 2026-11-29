@@ -9,13 +9,17 @@ import analisadorsintatico.*;
 import gramatica.ConjuntosFirstFollow;
 import gramatica.GramaticaMiniPascal;
 import tabelasimbolos.TabelaSimbolos;
+import tabelasimbolos.TabelaSimbolos.EntradaSimbolo;
 import util.GerenciadorArquivos;
 
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Fachada principal do compilador Mini Pascal. Coordena a análise léxica,
@@ -43,8 +47,11 @@ public class Compilador {
 
     /** Gramática imutável que define a sintaxe aceita pelo compilador. */
     private final GramaticaMiniPascal gramatica = new GramaticaMiniPascal();
+    /** Autômato e conjuntos reutilizados para parsing e inspeção da gramática. */
+    private final AutomatoLR0 automato = new AutomatoLR0(gramatica);
+    private final ConjuntosFirstFollow conjuntosFirstFollow = new ConjuntosFirstFollow(gramatica);
     /** Tabela de parsing construída uma vez e reutilizada nas compilações desta instância. */
-    private final TabelaSLR tabela = new TabelaSLR(gramatica, new AutomatoLR0(gramatica), new ConjuntosFirstFollow(gramatica));
+    private final TabelaSLR tabela = new TabelaSLR(gramatica, automato, conjuntosFirstFollow);
 
     /** Cria uma fachada com a gramática e as tabelas sintáticas já inicializadas. */
     public Compilador() {
@@ -76,6 +83,148 @@ public class Compilador {
 
         String diagnostico = formatarDiagnostico(errosSintaticos, errosSemanticos);
         return new ResultadoCompilacao(tokensReconhecidos, errosSintaticos, errosSemanticos, tabelaSimbolos, diagnostico);
+    }
+
+    /**
+     * Executa somente a análise léxica e converte o resultado para o contrato
+     * utilizado pela interface gráfica.
+     *
+     * @param codigoFonte programa-fonte Mini Pascal
+     * @return tokens válidos, erros léxicos e tabela de símbolos
+     */
+    public compilador.dto.ResultadoLexico analisarLexico(String codigoFonte) {
+        long inicio = System.nanoTime();
+        TabelaSimbolos simbolos = new TabelaSimbolos();
+        List<Token> tokens = new AnalisadorLexico(codigoFonte, simbolos).analisarTudo();
+        return converterResultadoLexico(tokens, simbolos, (System.nanoTime() - inicio) / 1_000_000);
+    }
+
+    /**
+     * Converte o resultado completo do compilador para os DTOs da interface.
+     * A análise semântica permanece complementar e só é executada pelo pipeline
+     * completo quando não existem erros léxicos ou sintáticos.
+     *
+     * @param codigoFonte programa-fonte Mini Pascal
+     * @return resultados léxico, sintático oficial e semântico complementar
+     */
+    public compilador.dto.ResultadoCompilacao compilarParaInterface(String codigoFonte) {
+        long inicio = System.nanoTime();
+        ResultadoCompilacao resultado = compilar(codigoFonte);
+        long tempoExecucaoMs = (System.nanoTime() - inicio) / 1_000_000;
+
+        compilador.dto.ResultadoLexico lexico = converterResultadoLexico(
+                resultado.tokens(), resultado.tabelaSimbolos(), tempoExecucaoMs);
+        List<compilador.dto.ItemErroDTO> errosSintaticos = resultado.errosSintaticos().stream()
+                .map(erro -> converterErroSintatico(erro, resultado.tokens()))
+                .toList();
+        List<compilador.dto.ItemErroDTO> errosSemanticos = resultado.errosSemanticos().stream()
+                .map(erro -> new compilador.dto.ItemErroDTO(
+                        erro.linha(),
+                        "Erro semântico - " + erro.tipo().getDescricao(),
+                        localizarLexema(resultado.tokens(), erro.linha(), erro.coluna()),
+                        erro.mensagem()))
+                .toList();
+
+        compilador.dto.ResultadoSintatico sintatico = errosSintaticos.isEmpty()
+                ? compilador.dto.ResultadoSintatico.sucesso(tempoExecucaoMs)
+                : compilador.dto.ResultadoSintatico.falha(errosSintaticos, tempoExecucaoMs);
+        return new compilador.dto.ResultadoCompilacao(lexico, sintatico, errosSemanticos);
+    }
+
+    /**
+     * Prepara produções, conjuntos FIRST/FOLLOW e células ACTION/GOTO
+     * para a aba de inspeção da interface.
+     *
+     * @return estruturas e métricas da gramática SLR(1)
+     */
+    public compilador.dto.DadosInspecaoSLR getDadosInspecaoSLR() {
+        List<compilador.dto.DadosInspecaoSLR.LinhaProducaoDTO> producoes =
+                gramatica.getProducoes().stream()
+                        .map(producao -> new compilador.dto.DadosInspecaoSLR.LinhaProducaoDTO(
+                                producao.numero(),
+                                producao.esquerda(),
+                                String.join(" ", producao.direita())))
+                        .toList();
+
+        List<compilador.dto.DadosInspecaoSLR.LinhaFirstFollowDTO> firstFollow = new ArrayList<>();
+        for (String naoTerminal : gramatica.getNaoTerminais()) {
+            firstFollow.add(new compilador.dto.DadosInspecaoSLR.LinhaFirstFollowDTO(
+                    naoTerminal,
+                    formatarConjunto(conjuntosFirstFollow.first(naoTerminal)),
+                    formatarConjunto(conjuntosFirstFollow.follow(naoTerminal))));
+        }
+
+        List<compilador.dto.DadosInspecaoSLR.LinhaTabelaSLRDTO> linhasTabela = new ArrayList<>();
+        for (int estado = 0; estado < tabela.numEstados(); estado++) {
+            for (String terminal : tabela.terminaisEsperados(estado)) {
+                Acao acao = tabela.acao(estado, terminal);
+                linhasTabela.add(new compilador.dto.DadosInspecaoSLR.LinhaTabelaSLRDTO(
+                        estado, terminal, "ACTION", acao.toString()));
+            }
+            for (Map.Entry<String, Integer> transicao : automato.transicoes(estado).entrySet()) {
+                if (gramatica.ehNaoTerminal(transicao.getKey())) {
+                    linhasTabela.add(new compilador.dto.DadosInspecaoSLR.LinhaTabelaSLRDTO(
+                            estado, transicao.getKey(), "GOTO", transicao.getValue().toString()));
+                }
+            }
+        }
+
+        Map<String, String> metricas = new LinkedHashMap<>();
+        metricas.put("Total de Produções", Integer.toString(gramatica.getProducoes().size()));
+        metricas.put("Não-Terminais", Integer.toString(gramatica.getNaoTerminais().size()));
+        metricas.put("Estados LR(0)/SLR(1)", Integer.toString(tabela.numEstados()));
+        return new compilador.dto.DadosInspecaoSLR(producoes, firstFollow, linhasTabela, metricas);
+    }
+
+    private compilador.dto.ResultadoLexico converterResultadoLexico(
+            List<Token> tokens, TabelaSimbolos simbolos, long tempoExecucaoMs) {
+        List<compilador.dto.ItemTokenDTO> tokensValidos = new ArrayList<>();
+        List<compilador.dto.ItemErroDTO> errosLexicos = new ArrayList<>();
+        for (Token token : tokens) {
+            if (token.getTipo() == Tokens.DESCONHECIDO) {
+                errosLexicos.add(new compilador.dto.ItemErroDTO(
+                        token.getLinha(), "Erro léxico", token.getLexema(),
+                        "Símbolo ou lexema desconhecido: '" + token.getLexema() + "'."));
+            } else if (token.getTipo() != Tokens.EOF) {
+                tokensValidos.add(new compilador.dto.ItemTokenDTO(
+                        token.getLinha(), token.getLexema(), token.getTipo().getDescricao()));
+            }
+        }
+
+        List<compilador.dto.ItemSimboloDTO> itensSimbolos = new ArrayList<>();
+        int indice = 1;
+        for (EntradaSimbolo simbolo : simbolos.listar()) {
+            Token primeiroToken = simbolo.getPrimeiroToken();
+            itensSimbolos.add(new compilador.dto.ItemSimboloDTO(
+                    indice++,
+                    simbolo.getLexema(),
+                    simbolo.getCategoria().getDescricao(),
+                    primeiroToken.getTipo().getDescricao(),
+                    primeiroToken.getLinha()));
+        }
+
+        return new compilador.dto.ResultadoLexico(
+                tokensValidos, errosLexicos, itensSimbolos, tempoExecucaoMs);
+    }
+
+    private compilador.dto.ItemErroDTO converterErroSintatico(ErroSintatico erro, List<Token> tokens) {
+        return new compilador.dto.ItemErroDTO(
+                erro.linha(),
+                erro.tipo().getDescricao(),
+                localizarLexema(tokens, erro.linha(), erro.coluna()),
+                erro.mensagem());
+    }
+
+    private String localizarLexema(List<Token> tokens, int linha, int coluna) {
+        return tokens.stream()
+                .filter(token -> token.getLinha() == linha && token.getColuna() == coluna)
+                .map(Token::getLexema)
+                .findFirst()
+                .orElse("");
+    }
+
+    private String formatarConjunto(Set<String> simbolos) {
+        return "{ " + String.join(", ", simbolos) + " }";
     }
 
     /**

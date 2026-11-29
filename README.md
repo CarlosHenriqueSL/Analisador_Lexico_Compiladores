@@ -1,8 +1,8 @@
-# Analisador Léxico e Sintático Mini Pascal
+# Compilador Mini Pascal — Analisadores Léxico, Sintático e Semântico
 
-Aplicação desktop desenvolvida em Java para realizar a análise léxica e a análise sintática de códigos-fonte escritos em uma linguagem baseada em Mini Pascal.
+Aplicação desktop desenvolvida em Java para analisar códigos-fonte escritos em uma linguagem baseada em Mini Pascal. O fluxo principal implementa a análise léxica e a análise sintática SLR(1); uma verificação semântica complementar é executada quando a estrutura do programa é válida.
 
-O sistema identifica lexemas, classifica tokens, registra a posição de cada token no código-fonte e permite exportar a listagem gerada para um arquivo de texto. Sobre a sequência de tokens, um analisador sintático SLR(1) verifica se o programa respeita a gramática da linguagem.
+O sistema identifica lexemas, classifica tokens, registra a posição de cada token no código-fonte e permite exportar resultados. O analisador sintático SLR(1) verifica a gramática Mini_Pascal; separadamente, o analisador semântico sinaliza inconsistências em declarações, tipos, atribuições, condições e chamadas.
 
 ## Funcionalidades
 
@@ -15,6 +15,8 @@ O sistema identifica lexemas, classifica tokens, registra a posição de cada to
 - Exportação da listagem de tokens para arquivos `.txt`.
 - Exemplo de código Mini Pascal carregado automaticamente ao iniciar a aplicação.
 - Análise sintática SLR(1), com relato de vários erros em uma única execução.
+- Análise semântica complementar, executada somente após uma análise léxica e sintática válida.
+- Interface JavaFX escura, com painéis redimensionáveis e disposição vertical em janelas estreitas.
 
 ## Tecnologias utilizadas
 
@@ -52,9 +54,10 @@ gui.CompiladorApp
 
 1. Digite ou edite um código Mini Pascal no painel **Fonte**.
 2. Opcionalmente, clique em **Abrir arquivo** para carregar um arquivo `.txt`, `.pas` ou `.p`.
-3. Clique em **Analisar código**.
-4. Consulte os tokens reconhecidos no painel **Resultado**.
-5. Clique em **Exportar tokens** para salvar a listagem em um arquivo `.txt`.
+3. Use **Análise Léxica** para inspecionar tokens ou **Compilar (Sintático SLR)** para executar o pipeline completo.
+4. Consulte a saída oficial SLR(1), os tokens, a tabela de símbolos e os diagnósticos semânticos nas abas correspondentes.
+5. A análise semântica é complementar: seus diagnósticos ficam separados e não alteram a saída sintática oficial (`OK` ou erros gramaticais).
+6. Use as opções de exportação para salvar as saídas em arquivos `.txt`.
 
 A tabela de resultados apresenta:
 
@@ -304,13 +307,9 @@ código-fonte ──► Compilador ──► ResultadoCompilacao ──► Compi
 
 ## Outros detalhes
 
-Este projeto implementa a análise léxica e a análise sintática (SLR(1)).
+Este projeto implementa a análise léxica e a análise sintática SLR(1) previstas para o fluxo principal do compilador. Também preserva uma análise semântica complementar; ela não muda o contrato de saída da etapa sintática, que continua informando `OK` para um programa sintaticamente válido.
 
-Ainda não fazem parte deste projeto:
-
-- Análise semântica;
-- Verificação de tipos;
-- Geração de código.
+Geração de código não faz parte deste projeto. As regras semânticas implementadas e as limitações da linguagem devem ser consideradas ao interpretar os diagnósticos complementares.
 
 Além disso, os comentários são aceitos somente no formato de bloco `/* ... */`.
 

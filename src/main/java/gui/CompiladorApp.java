@@ -27,16 +27,16 @@ public class CompiladorApp extends Application {
         }
 
         Parent raiz = FXMLLoader.load(fxmlUrl);
-        Scene cena = new Scene(raiz, 1280, 780);
+        Scene cena = new Scene(raiz, 1240, 800);
 
         URL cssUrl = getClass().getResource("/app.css");
         if (cssUrl != null) {
             cena.getStylesheets().add(cssUrl.toExternalForm());
         }
 
-        primaryStage.setTitle("Compilador Mini_Pascal — Analisador Léxico e Sintático SLR(1) (UESB)");
-        primaryStage.setMinWidth(1024);
-        primaryStage.setMinHeight(640);
+        primaryStage.setTitle("Compilador Mini_Pascal — Análise Léxica, SLR(1) e Semântica Complementar");
+        primaryStage.setMinWidth(760);
+        primaryStage.setMinHeight(540);
         primaryStage.setScene(cena);
         primaryStage.show();
     }
