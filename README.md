@@ -36,19 +36,44 @@ As dependências do JavaFX são baixadas automaticamente pelo Maven a partir das
 
 ## Como executar
 
+### Pela linha de comando com Maven
+
 Na raiz do projeto, execute:
 
 ```bash
 mvn javafx:run
 ```
 
-A aplicação será iniciada com um exemplo integrado de código Mini Pascal.
+A aplicação será iniciada com um exemplo integrado de código Mini Pascal. Esse comando requer o JDK 17 ou superior e o Maven.
 
 Também é possível executar a classe principal diretamente pela IDE:
 
 ```text
 gui.CompiladorApp
 ```
+
+### Gerar e executar o JAR
+
+Para compilar o projeto e gerar um JAR executável com as dependências, execute na raiz:
+
+```bash
+mvn package
+```
+
+O arquivo será criado em `executavel/CompiladorMiniPascal.jar`. Para abrir a interface gráfica:
+
+```bash
+java -jar executavel/CompiladorMiniPascal.jar
+```
+
+O JAR também aceita argumentos para analisar um arquivo no terminal. A análise completa é o modo padrão; `--lexico` executa somente a análise léxica. O segundo caminho, quando informado, recebe a saída:
+
+```bash
+java -jar executavel/CompiladorMiniPascal.jar caminho/entrada.pas [caminho/saida.txt]
+java -jar executavel/CompiladorMiniPascal.jar --lexico caminho/entrada.pas [caminho/saida.txt]
+```
+
+Para executar o JAR, é necessário ter Java 17 ou superior instalado. O pacote é montado com as dependências JavaFX; para distribuição em outro sistema operacional, gere e valide o JAR nesse sistema, pois o JavaFX pode incluir componentes nativos específicos da plataforma.
 
 ## Como utilizar
 
@@ -66,18 +91,21 @@ A tabela de resultados apresenta:
 - Lexema reconhecido;
 - Tipo do token.
 
-## Executando os testes
+## Casos de teste
 
-Os testes verificam, entre outros aspectos:
+Os arquivos de exemplo e suas saídas esperadas ficam em `testes/`:
 
-- Reconhecimento de palavras reservadas e operadores;
-- Desconsideração de comentários de bloco;
-- Preservação da posição inicial dos tokens;
-- Reconhecimento de números reais e inteiros;
-- Reconhecimento de strings e caracteres;
-- Reconhecimento de operadores relacionais;
-- Tratamento de lexemas malformados;
-- Descrição textual dos tipos de tokens.
+- `testes/entradas/` e `testes/saidas/`: casos de análise léxica;
+- `testes/sintatico/entradas/` e `testes/sintatico/saidas/`: casos de análise sintática e semântica complementar.
+
+Esses arquivos são referências para validação manual; o projeto não possui testes automatizados configurados no Maven. Para executar um caso pelo JAR, por exemplo:
+
+```bash
+java -jar executavel/CompiladorMiniPascal.jar --lexico testes/entradas/teste_00_exemplo_enunciado.txt
+java -jar executavel/CompiladorMiniPascal.jar testes/sintatico/entradas/valido_01_minimo.txt
+```
+
+Compare a saída apresentada no terminal com o arquivo correspondente em `testes/saidas/` ou `testes/sintatico/saidas/`.
 
 ## Estrutura do projeto
 
@@ -86,6 +114,8 @@ Os testes verificam, entre outros aspectos:
 ├── .gitignore
 ├── pom.xml
 ├── README.md
+├── executavel
+│   └── CompiladorMiniPascal.jar  # gerado por mvn package
 ├── src
 │   ├── main
 │   │   ├── java
@@ -123,11 +153,10 @@ Os testes verificam, entre outros aspectos:
 │   │   │   └── util
 │   │   │       └── GerenciadorArquivos.java
 │   │   └── resources
-│   │       └── app.css
-│   └── test
-│       └── java
-│           └── analisadorlexico
-│               └── AnalisadorLexicoTest.java
+│   │       ├── app.css
+│   │       └── fxml
+│   │           ├── code_editor.fxml
+│   │           └── compiler_view.fxml
 └── testes
     ├── entradas
     ├── saidas
