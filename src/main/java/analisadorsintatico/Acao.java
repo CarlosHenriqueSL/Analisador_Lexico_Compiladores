@@ -1,26 +1,19 @@
 package analisadorsintatico;
 
 /**
- * Uma célula da tabela ACTION.
+ * Ação armazenada em uma célula da tabela ACTION do parser SLR(1).
  *
- * @param tipo  'S' = shift (empilhar), 'R' = reduce (reduzir), 'A' = accept (aceitar)
- * @param valor shift: estado de destino; reduce: número da regra; accept: ignorado
+ * @param tipo código da operação: {@code 'S'} (shift), {@code 'R'} (reduce)
+ *             ou {@code 'A'} (accept)
+ * @param valor estado de destino para shift, número da produção para reduce
+ *              ou valor ignorado para accept
  */
 public record Acao(char tipo, int valor) {
-
-    /** Valida o tipo na criação, para que um typo (ex.: 's' minúsculo) falhe cedo e não vire erro silencioso. */
-    public Acao {
-        if (tipo != 'S' && tipo != 'R' && tipo != 'A') {
-            throw new IllegalArgumentException("tipo de ação inválido: '" + tipo + "' (use 'S', 'R' ou 'A')");
-        }
-    }
-
+    /**
+     * Gera a notação compacta tradicional de uma ação SLR para depuração.
+     *
+     * @return {@code acc}, {@code sN} ou {@code rN}, conforme o tipo e o valor
+     */
     @Override
-    public String toString() {
-        return switch (tipo) {
-            case 'A' -> "acc";
-            case 'S' -> "s" + valor;
-            default -> "r" + valor;
-        };
-    }
+    public String toString() { return tipo == 'A' ? "acc" : (tipo == 'S' ? "s" : "r") + valor; }
 }

@@ -8,16 +8,20 @@ import java.util.Objects;
  * e a localização original no código-fonte para apoiar diagnósticos.
  */
 public class Token {
+    /** Texto exato do trecho reconhecido no código-fonte, incluindo delimitadores de literais. */
     private String lexema;
+    /** Categoria léxica atribuída ao lexema pelo analisador. */
     private Tokens tipo;
+    /** Número, iniciado em 1, da linha em que o lexema começa. */
     private int linha;
+    /** Número, iniciado em 1, da coluna em que o lexema começa. */
     private int coluna;
 
     /**
      * Cria um novo token com o lexema, categoria e localização informados.
      *
      * @param lexema sequência de caracteres reconhecida pelo analisador
-     * @param tipo categoria sintática do token
+     * @param tipo categoria léxica do token
      * @param linha linha em que o token começa no código-fonte
      * @param coluna coluna em que o token começa no código-fonte
      */
@@ -105,12 +109,24 @@ public class Token {
         return String.format("<%s, %s>", lexema, tipo.getDescricao());
     }
 
+    /**
+     * Compara tokens considerando lexema, categoria e posição de origem.
+     * Dois tokens iguais representam a mesma ocorrência no código-fonte.
+     *
+     * @param o objeto a ser comparado com este token
+     * @return {@code true} quando o objeto é um token com os mesmos dados
+     */
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof Token token)) return false;
         return getLinha() == token.getLinha() && getColuna() == token.getColuna() && Objects.equals(getLexema(), token.getLexema()) && getTipo() == token.getTipo();
     }
 
+    /**
+     * Calcula um código hash consistente com {@link #equals(Object)}.
+     *
+     * @return código hash derivado do lexema, tipo e posição
+     */
     @Override
     public int hashCode() {
         return Objects.hash(getLexema(), getTipo(), getLinha(), getColuna());

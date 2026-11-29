@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  */
 public final class GerenciadorArquivos {
 
-    /** Caractere Byte Order Mark (BOM) eventualmente inserido por editores Windows (ex.: Bloco de Notas). */
+    /** Sequência BOM que alguns editores gravam no início de um arquivo UTF-8. */
     private static final String UTF8_BOM = "\uFEFF";
 
     /**
@@ -113,5 +113,50 @@ public final class GerenciadorArquivos {
         } catch (IOException e) {
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * Sobrecarga de conveniência para leitura por caminho textual.
+     *
+     * @param caminho caminho do arquivo em formato aceito por {@code Path.of(String)}
+     * @return conteúdo UTF-8 do arquivo, sem BOM inicial
+     * @throws IOException caso a leitura falhe
+     */
+    public static String lerArquivo(String caminho) throws IOException {
+        if (caminho == null) {
+            throw new IllegalArgumentException("O caminho do arquivo não pode ser nulo.");
+        }
+        return lerArquivo(Path.of(caminho));
+    }
+
+    /**
+     * Sobrecarga de conveniência para gravação por caminho textual.
+     *
+     * @param caminho caminho do arquivo de destino
+     * @param conteudo texto que será gravado em UTF-8
+     * @throws IOException caso a gravação falhe
+     */
+    public static void salvarArquivo(String caminho, String conteudo) throws IOException {
+        if (caminho == null) {
+            throw new IllegalArgumentException("O caminho de destino não pode ser nulo.");
+        }
+        salvarArquivo(Path.of(caminho), conteudo);
+    }
+
+    /**
+     * Grava a representação textual de cada token em uma linha do arquivo.
+     *
+     * @param caminho destino da listagem
+     * @param tokens tokens a exportar; {@code null} resulta em arquivo vazio
+     * @throws IOException caso a gravação falhe
+     */
+    public static void escreverArquivo(String caminho, List<analisadorlexico.Token> tokens) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        if (tokens != null) {
+            for (analisadorlexico.Token token : tokens) {
+                sb.append(token.toString()).append(System.lineSeparator());
+            }
+        }
+        salvarArquivo(caminho, sb.toString());
     }
 }
